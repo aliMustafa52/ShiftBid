@@ -12,6 +12,18 @@ services:
       - postgres-data:/var/lib/postgresql
     restart: always
 
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=root
+      - MONGO_INITDB_ROOT_PASSWORD=mongopw
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    restart: always
+
   auction-svc:
     container_name: auction-svc
     build:
@@ -27,5 +39,22 @@ services:
       - postgres
     restart: on-failure
 
+  search-svc:
+    container_name: search-svc
+    build:
+      context: ./SearchService
+      dockerfile: Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__MongoDbConnection=mongodb://root:mongopw@mongodb:27017/SearchDb?authSource=admin
+      - AuctionServiceUrl=http://auction-svc:80
+    ports:
+      - "7002:80"
+    depends_on:
+      - mongodb
+    restart: on-failure
+
 volumes:
   postgres-data:
+  mongodb-data:
