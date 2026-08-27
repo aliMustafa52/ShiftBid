@@ -17,14 +17,20 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-try
+app.Lifetime.ApplicationStarted.Register(() => 
 {
-    await DbInitializer.InitDb(app);
-}
-catch (Exception e)
-{
-    Console.WriteLine(e);
-}
+    Task.Run(async () => 
+    {
+        try
+        {
+            await DbInitializer.InitDb(app);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+        }
+    });
+});
 
 app.Run();
 
