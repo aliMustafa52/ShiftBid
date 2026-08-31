@@ -1,7 +1,9 @@
 using AuctionService.Data;
 using AuctionService.DTOs;
 using AuctionService.Entities;
+using Contracts;
 using Mapster;
+using MassTransit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +11,8 @@ namespace AuctionService.Controllers;
 
 [ApiController]
 [Route("api/auctions")]
-public class AuctionsController(AuctionDbContext context) : ControllerBase
+public class AuctionsController(AuctionDbContext context,
+    IPublishEndpoint publishEndpoint) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<AuctionDto>>> GetAllAuctions(string? date)
@@ -46,12 +49,17 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
 
         context.Auctions.Add(auction);
 
+        var newAuction = auction.Adapt<AuctionDto>();
+
+        await publishEndpoint.Publish(newAuction.Adapt<AuctionCreated>());
+
         var result = await context.SaveChangesAsync() > 0;
 
-        if (!result) return BadRequest("Could not save changes to the DB");
+        if (!result) 
+            return BadRequest("Could not save changes to the DB");
 
         return CreatedAtAction(nameof(GetAuctionById),
-            new { id = auction.Id }, auction.Adapt<AuctionDto>());
+            new { id = auction.Id }, newAuction);
     }
 
     [HttpPut("{id}")]
@@ -71,6 +79,9 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
         auction.Item.Mileage = updateAuctionDto.Mileage ?? auction.Item.Mileage;
         auction.Item.Year = updateAuctionDto.Year ?? auction.Item.Year;
 
+        var updatedAuction = auction.Adapt<AuctionUpdated>();
+        await publishEndpoint.Publish(updatedAuction);
+
         var result = await context.SaveChangesAsync() > 0;
 
         if (result) return Ok();
@@ -88,6 +99,12 @@ public class AuctionsController(AuctionDbContext context) : ControllerBase
         // TODO: check seller == username when auth is added
 
         context.Auctions.Remove(auction);
+
+        var deletedAuction = new AuctionDeleted
+        {
+            Id = id.ToString()
+        };
+        await publishEndpoint.Publish(deletedAuction);
 
         var result = await context.SaveChangesAsync() > 0;
 

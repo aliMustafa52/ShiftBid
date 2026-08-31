@@ -3,11 +3,16 @@ WORKDIR /app
 EXPOSE 80
 
 # Copy csproj and restore dependencies
-COPY SearchService.csproj .
+COPY SearchService/SearchService.csproj SearchService/
+COPY Contracts/Contracts.csproj Contracts/
+WORKDIR /app/SearchService
 RUN dotnet restore
 
 # Copy everything else and build the app
-COPY . .
+WORKDIR /app
+COPY SearchService/ SearchService/
+COPY Contracts/ Contracts/
+WORKDIR /app/SearchService
 RUN dotnet publish -c Release -o /app/out
 
 # Runtime stage
