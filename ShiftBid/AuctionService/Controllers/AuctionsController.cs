@@ -4,6 +4,7 @@ using AuctionService.Entities;
 using Contracts;
 using Mapster;
 using MassTransit;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,12 +41,12 @@ public class AuctionsController(AuctionDbContext context,
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<AuctionDto>> CreateAuction(CreateAuctionDto auctionDto)
     {
         var auction = auctionDto.Adapt<Auction>();
 
-        // TODO: add current user as seller when auth is added
-        auction.Seller = "test";
+        auction.Seller = User.Identity!.Name!;
 
         context.Auctions.Add(auction);
 
@@ -63,6 +64,7 @@ public class AuctionsController(AuctionDbContext context,
     }
 
     [HttpPut("{id}")]
+    [Authorize]
     public async Task<ActionResult> UpdateAuction(Guid id, UpdateAuctionDto updateAuctionDto)
     {
         var auction = await context.Auctions
@@ -71,7 +73,8 @@ public class AuctionsController(AuctionDbContext context,
 
         if (auction == null) return NotFound();
 
-        // TODO: check seller == username when auth is added
+        if (auction.Seller != User.Identity?.Name)
+            return Forbid();
 
         auction.Item.Make = updateAuctionDto.Make ?? auction.Item.Make;
         auction.Item.Model = updateAuctionDto.Model ?? auction.Item.Model;
@@ -90,13 +93,15 @@ public class AuctionsController(AuctionDbContext context,
     }
 
     [HttpDelete("{id}")]
+    [Authorize]
     public async Task<ActionResult> DeleteAuction(Guid id)
     {
         var auction = await context.Auctions.FindAsync(id);
 
         if (auction == null) return NotFound();
 
-        // TODO: check seller == username when auth is added
+        if (auction.Seller != User.Identity?.Name)
+            return Forbid();
 
         context.Auctions.Remove(auction);
 

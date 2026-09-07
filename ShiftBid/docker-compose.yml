@@ -45,6 +45,7 @@ services:
       - ASPNETCORE_URLS=http://+:80
       - ConnectionStrings__DefaultConnection=Server=postgres;Port=5432;User Id=postgres;Password=postgrespw;Database=auctions;
       - RabbitMq__Host=rabbitmq
+      - IdentityServiceUrl=http://identity-svc:5000
     ports:
       - "7001:80"
     depends_on:
@@ -68,6 +69,22 @@ services:
     depends_on:
       - mongodb
       - rabbitmq
+    restart: on-failure
+
+  identity-svc:
+    container_name: identity-svc
+    build:
+      context: .
+      dockerfile: IdentityService/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:5000
+      - IdentityServer__IssuerUri=http://localhost:5000
+      - ConnectionStrings__DefaultConnection=Server=postgres;Port=5432;User Id=postgres;Password=postgrespw;Database=identity;
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
     restart: on-failure
 
 volumes:
